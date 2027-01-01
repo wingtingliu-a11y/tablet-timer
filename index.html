@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
+<!-- Launching from the home screen opens without the Chrome tab bar -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0d0d">
 <link rel="icon" href="data:,">
 <title>Tablet Display Board</title>
 <style>
@@ -258,6 +262,35 @@
     padding: 0.8vh 0 0.2vh 0;
   }
 
+  /* ---- full-screen toggle: a Kodak film-edge label in the corner.
+     Fades to near-invisible once the board is set up; any tap brings
+     it back. While faded it lets taps through, so a tap meant to
+     refresh the weather never triggers it by accident. ---- */
+  #fsbtn {
+    position: fixed;
+    right: 2.2vw;
+    bottom: 1.2vh;
+    bottom: calc(1.2vh + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 20;
+    margin: 0;
+    padding: 1vh 1.6vw;
+    background: #ffb700;
+    color: #16130c;
+    border: 0.45vh solid #d22630;
+    border-radius: 0.5vh;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    font-size: 2vh;
+    letter-spacing: 0.18em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-transition: opacity 0.8s ease;
+    transition: opacity 0.8s ease;
+  }
+  #fsbtn .mark { color: #b31b25; }
+  #fsbtn.faded { opacity: 0.07; pointer-events: none; }
+
   /* ---- portrait: stack under the clock ---- */
   @media (orientation: portrait) {
     .filmstrip .hole { width: 6vw; margin: 0 2vw; }
@@ -335,13 +368,14 @@
     </div>
   </div>
 
-  <div id="hint">TAP ANYWHERE TO REFRESH &middot; WEATHER: OPEN-METEO</div>
+  <div id="hint">TAP ANYWHERE TO REFRESH &middot; FULL SCREEN: BOTTOM-RIGHT LABEL</div>
   <div class="edgetext">
     <span class="left"><span class="frame">25A &#9654;</span> COLOR NEGATIVE 400</span>
     <span class="right">&#9654; 25</span>
   </div>
   <div class="filmstrip" id="stripBottom"></div>
 </div>
+<button id="fsbtn" type="button"><span class="mark">&#9654;</span> FULL SCREEN</button>
 
 <script>
 /* Plain ES5 for an Android 6-era browser: no modules, no fetch. */
@@ -355,17 +389,26 @@
                       'JUL','AUG','SEP','OCT','NOV','DEC'];
   var COMPASS = ['N','NE','E','SE','S','SW','W','NW'];
 
-  var WEATHER_URL =
+  /* Weather sources, tried in order (see fetchWeather):
+     1) Hong Kong Observatory open data — official, and its plain
+        JSON loads fine in the tablet's old Chrome.
+     2) Open-Meteo.  3) wttr.in. */
+  var HKO_NOW_URL =
+    'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en';
+  var HKO_FND_URL =
+    'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=en';
+  var OPEN_METEO_URL =
     'https://api.open-meteo.com/v1/forecast' +
     '?latitude=22.32&longitude=114.17&timezone=Asia%2FHong_Kong' +
     '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
     '&forecast_days=2';
+  var WTTR_URL = 'https://wttr.in/Hong_Kong?format=j1';
 
   var el = {};
   var ids = ['board','d0','d1','d2','d3','seccard','flapDay','flapDate','flapMonth',
              'updated','icon','temp','condition','details','wxerror',
-             'card0','card1','hint','stripTop','stripBottom'];
+             'card0','card1','hint','stripTop','stripBottom','fsbtn'];
   var i;
   for (i = 0; i < ids.length; i++) { el[ids[i]] = document.getElementById(ids[i]); }
 
@@ -523,36 +566,292 @@
     retryTimer = setTimeout(fetchWeather, ms);
   }
 
-  function setCard(card, daily, idx) {
-    var hi = daily.temperature_2m_max[idx];
-    var lo = daily.temperature_2m_min[idx];
-    var rain = daily.precipitation_probability_max ?
-               daily.precipitation_probability_max[idx] : null;
-    var cond = describe(daily.weather_code[idx], 1).text;
-    card.getElementsByClassName('drange')[0].innerHTML =
-      round(hi) + '&deg; <span class="lo">/ ' + round(lo) + '&deg;</span>';
-    card.getElementsByClassName('dcond')[0].innerHTML = cond;
-    card.getElementsByClassName('drain')[0].innerHTML =
-      (rain === null || rain === undefined) ? 'Rain chance --' : 'Rain chance ' + round(rain) + '%';
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  function showWeather(data) {
-    var cur = data.current;
-    var d = describe(cur.weather_code, cur.is_day);
-    el.icon.innerHTML = iconSvg(d.icon);
-    el.temp.innerHTML = round(cur.temperature_2m) + '<span class="deg">&deg;C</span>';
-    el.condition.innerHTML = d.text;
-    var dir = COMPASS[Math.round(cur.wind_direction_10m / 45) % 8];
-    el.details.innerHTML =
-      'Feels like <b>' + round(cur.apparent_temperature) + '&deg;</b>' +
-      '<span class="sep">|</span>Humidity <b>' + round(cur.relative_humidity_2m) + '%</b>' +
-      '<span class="sep">|</span>Wind <b>' + dir + ' ' + round(cur.wind_speed_10m) + ' km/h</b>';
-    setCard(el.card0, data.daily, 0);
-    setCard(el.card1, data.daily, 1);
+  /* One plain-XMLHttpRequest JSON fetch with a hard timeout (the
+     manual timer covers old Chrome ignoring xhr.timeout).
+     Calls done(data), or done(null) on any failure. */
+  function getJson(url, done) {
+    var xhr = new XMLHttpRequest();
+    var finished = false;
+    function finish(data) {
+      if (finished) { return; }
+      finished = true;
+      done(data);
+    }
+    var timer = setTimeout(function () {
+      try { xhr.abort(); } catch (e) {}
+      finish(null);
+    }, 12000);
+    xhr.open('GET', url + '&_=' + (new Date()).getTime(), true);
+    try { xhr.timeout = 12000; } catch (e2) {}
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      clearTimeout(timer);
+      var data = null;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { data = JSON.parse(xhr.responseText); } catch (e3) { data = null; }
+      }
+      finish(data);
+    };
+    xhr.onerror = function () { clearTimeout(timer); finish(null); };
+    xhr.ontimeout = function () { clearTimeout(timer); finish(null); };
+    try { xhr.send(); } catch (e4) { clearTimeout(timer); finish(null); }
+  }
+
+  /* 'Today' / 'Tomorrow' / 'SAT 2 JAN' for a forecast date */
+  function dayLabel(dateObj) {
+    var now = hkNow();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var that = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    var diff = Math.round((that - today) / 86400000);
+    if (diff === 0) { return 'Today'; }
+    if (diff === 1) { return 'Tomorrow'; }
+    return WEEKDAYS_SHORT[that.getDay()] + ' ' + that.getDate() + ' ' +
+           MONTHS_SHORT[that.getMonth()];
+  }
+
+  function emptyCard() {
+    return { label: 'Forecast', hi: null, lo: null, cond: 'Unavailable', rain: '' };
+  }
+
+  /* Every source is normalised to:
+     { source, temp, condition, icon, detailsHtml, cards[2], updatedTime } */
+  function setCard(card, c) {
+    card.getElementsByClassName('dname')[0].innerHTML = esc(c.label);
+    card.getElementsByClassName('drange')[0].innerHTML =
+      (c.hi === null || c.hi === undefined ? '--' : round(c.hi)) +
+      '&deg; <span class="lo">/ ' +
+      (c.lo === null || c.lo === undefined ? '--' : round(c.lo)) + '&deg;</span>';
+    card.getElementsByClassName('dcond')[0].innerHTML = esc(c.cond || ' ');
+    card.getElementsByClassName('drain')[0].innerHTML = esc(c.rain || ' ');
+  }
+
+  function showWeather(w) {
+    el.icon.innerHTML = iconSvg(w.icon);
+    el.temp.innerHTML = round(w.temp) + '<span class="deg">&deg;C</span>';
+    el.condition.innerHTML = esc(w.condition);
+    el.details.innerHTML = w.detailsHtml;
+    setCard(el.card0, w.cards[0]);
+    setCard(el.card1, w.cards[1]);
     haveData = true;
     lastGoodAt = hkNow();
-    el.updated.innerHTML = 'Updated ' + pad(lastGoodAt.getHours()) + ':' + pad(lastGoodAt.getMinutes());
+    el.updated.innerHTML = w.source + ' &middot; updated ' +
+      (w.updatedTime ||
+       (pad(lastGoodAt.getHours()) + ':' + pad(lastGoodAt.getMinutes())));
     el.wxerror.style.display = 'none';
+  }
+
+  /* ---- source 1: Hong Kong Observatory ---- */
+  function describeHko(code) {
+    switch (code) {
+      case 50: return { text: 'Sunny', icon: 'sun' };
+      case 51: return { text: 'Sunny periods', icon: 'partly' };
+      case 52: return { text: 'Sunny intervals', icon: 'partly' };
+      case 53: return { text: 'Sunny periods with showers', icon: 'rain' };
+      case 54: return { text: 'Showers', icon: 'rain' };
+      case 60: return { text: 'Cloudy', icon: 'cloud' };
+      case 61: return { text: 'Overcast', icon: 'cloud' };
+      case 62: return { text: 'Light rain', icon: 'rain' };
+      case 63: return { text: 'Rain', icon: 'rain' };
+      case 64: return { text: 'Heavy rain', icon: 'rain' };
+      case 65: return { text: 'Thunderstorms', icon: 'storm' };
+      case 76: case 77: return { text: 'Mainly fine', icon: 'partly' };
+      case 80: return { text: 'Windy', icon: 'cloud' };
+      case 81: return { text: 'Dry', icon: 'partly' };
+      case 82: return { text: 'Humid', icon: 'cloud' };
+      case 83: return { text: 'Fog', icon: 'fog' };
+      case 84: return { text: 'Mist', icon: 'fog' };
+      case 85: return { text: 'Haze', icon: 'fog' };
+      case 90: return { text: 'Hot', icon: 'sun' };
+      case 91: return { text: 'Warm', icon: 'sun' };
+      case 92: return { text: 'Cool', icon: 'partly' };
+      case 93: return { text: 'Cold', icon: 'cloud' };
+    }
+    if (code >= 70 && code <= 75) { return { text: 'Fine', icon: 'moon' }; }
+    return { text: 'Hong Kong weather', icon: 'cloud' };
+  }
+
+  /* First sentence of HKO's forecast text, kept card-sized */
+  function shortText(s) {
+    s = String(s || '');
+    var dot = s.indexOf('. ');
+    if (dot > 0) { s = s.substring(0, dot); }
+    if (s.length > 44) { s = s.substring(0, 43) + '…'; }
+    return s;
+  }
+
+  function hkoCard(f) {
+    var label = 'Forecast';
+    if (f.forecastDate && f.forecastDate.length === 8) {
+      label = dayLabel(new Date(
+        +f.forecastDate.substring(0, 4),
+        +f.forecastDate.substring(4, 6) - 1,
+        +f.forecastDate.substring(6, 8)));
+    } else if (f.week) {
+      label = f.week;
+    }
+    return {
+      label: label,
+      hi: f.forecastMaxtemp ? f.forecastMaxtemp.value : null,
+      lo: f.forecastMintemp ? f.forecastMintemp.value : null,
+      cond: shortText(f.forecastWeather),
+      rain: f.PSR ? 'Rain chance ' + f.PSR : ''
+    };
+  }
+
+  function parseHko(cur, fnd) {
+    if (!cur || !cur.temperature || !cur.temperature.data ||
+        !cur.temperature.data.length) { return null; }
+    var t = null, k;
+    for (k = 0; k < cur.temperature.data.length; k++) {
+      if (cur.temperature.data[k].place === 'Hong Kong Observatory') {
+        t = cur.temperature.data[k];
+        break;
+      }
+    }
+    if (!t) { t = cur.temperature.data[0]; }
+    if (t.value === undefined || t.value === null) { return null; }
+    var d = describeHko((cur.icon && cur.icon.length) ? cur.icon[0] : -1);
+    /* HKO current readings have no feels-like or wind speed:
+       humidity, UV index and the rain outlook instead. */
+    var details = [];
+    if (cur.humidity && cur.humidity.data && cur.humidity.data.length) {
+      details.push('Humidity <b>' + round(cur.humidity.data[0].value) + '%</b>');
+    }
+    if (cur.uvindex && cur.uvindex.data && cur.uvindex.data.length) {
+      var uv = cur.uvindex.data[0];
+      details.push('UV index <b>' + esc(uv.desc || '') +
+                   ' (' + esc(uv.value) + ')</b>');
+    }
+    var cards = [emptyCard(), emptyCard()];
+    var fc = (fnd && fnd.weatherForecast) ? fnd.weatherForecast : null;
+    if (fc && fc.length) {
+      /* The 9-day forecast usually starts tomorrow, so the cards
+         are labelled by their real dates. */
+      for (k = 0; k < 2 && k < fc.length; k++) { cards[k] = hkoCard(fc[k]); }
+      if (fc[0].PSR) {
+        details.push('Rain chance <b>' + esc(fc[0].PSR) + '</b>');
+      }
+    }
+    var upd = null;
+    if (cur.updateTime && cur.updateTime.length >= 16) {
+      upd = cur.updateTime.substring(11, 16);
+    }
+    return {
+      source: 'HKO', temp: t.value, condition: d.text, icon: d.icon,
+      detailsHtml: details.join('<span class="sep">|</span>'),
+      cards: cards, updatedTime: upd
+    };
+  }
+
+  /* ---- source 2: Open-Meteo ---- */
+  function parseOpenMeteo(data) {
+    if (!data || !data.current || !data.daily) { return null; }
+    var cur = data.current;
+    var d = describe(cur.weather_code, cur.is_day);
+    var dir = COMPASS[Math.round(cur.wind_direction_10m / 45) % 8];
+    var cards = [], k;
+    for (k = 0; k < 2; k++) {
+      var label = (k === 0) ? 'Today' : 'Tomorrow';
+      if (data.daily.time && data.daily.time[k]) {
+        var p = data.daily.time[k].split('-');
+        if (p.length === 3) { label = dayLabel(new Date(+p[0], +p[1] - 1, +p[2])); }
+      }
+      var rain = data.daily.precipitation_probability_max ?
+                 data.daily.precipitation_probability_max[k] : null;
+      cards.push({
+        label: label,
+        hi: data.daily.temperature_2m_max[k],
+        lo: data.daily.temperature_2m_min[k],
+        cond: describe(data.daily.weather_code[k], 1).text,
+        rain: (rain === null || rain === undefined) ?
+              'Rain chance --' : 'Rain chance ' + round(rain) + '%'
+      });
+    }
+    return {
+      source: 'Open-Meteo', temp: cur.temperature_2m,
+      condition: d.text, icon: d.icon,
+      detailsHtml:
+        'Feels like <b>' + round(cur.apparent_temperature) + '&deg;</b>' +
+        '<span class="sep">|</span>Humidity <b>' +
+        round(cur.relative_humidity_2m) + '%</b>' +
+        '<span class="sep">|</span>Wind <b>' + dir + ' ' +
+        round(cur.wind_speed_10m) + ' km/h</b>',
+      cards: cards, updatedTime: null
+    };
+  }
+
+  /* ---- source 3: wttr.in ---- */
+  function wttrIcon(code) {
+    code = +code;
+    if (code === 113) {
+      var h = hkNow().getHours();
+      return (h >= 7 && h < 19) ? 'sun' : 'moon';
+    }
+    if (code === 116) { return 'partly'; }
+    if (code === 119 || code === 122) { return 'cloud'; }
+    if (code === 143 || code === 248 || code === 260) { return 'fog'; }
+    if (code === 200 || code === 386 || code === 389 ||
+        code === 392 || code === 395) { return 'storm'; }
+    var snow = [179, 182, 227, 230, 317, 320, 323, 326, 329, 332, 335,
+                338, 350, 362, 365, 368, 371, 374, 377];
+    if (snow.indexOf(code) !== -1) { return 'snow'; }
+    return 'rain';
+  }
+
+  function parseWttr(data) {
+    if (!data || !data.current_condition ||
+        !data.current_condition.length) { return null; }
+    var cur = data.current_condition[0];
+    var cond = (cur.weatherDesc && cur.weatherDesc.length) ?
+               cur.weatherDesc[0].value : 'Hong Kong weather';
+    cond = cond.replace(/^\s+|\s+$/g, '');
+    var details = [];
+    if (cur.FeelsLikeC !== undefined) {
+      details.push('Feels like <b>' + round(+cur.FeelsLikeC) + '&deg;</b>');
+    }
+    if (cur.humidity !== undefined) {
+      details.push('Humidity <b>' + round(+cur.humidity) + '%</b>');
+    }
+    if (cur.windspeedKmph !== undefined) {
+      details.push('Wind <b>' + esc(cur.winddir16Point || '') + ' ' +
+                   round(+cur.windspeedKmph) + ' km/h</b>');
+    }
+    var cards = [emptyCard(), emptyCard()], k, j;
+    if (data.weather) {
+      for (k = 0; k < 2 && k < data.weather.length; k++) {
+        var w = data.weather[k];
+        var label = (k === 0) ? 'Today' : 'Tomorrow';
+        if (w.date) {
+          var p = w.date.split('-');
+          if (p.length === 3) { label = dayLabel(new Date(+p[0], +p[1] - 1, +p[2])); }
+        }
+        var dc = '', rain = null;
+        if (w.hourly && w.hourly.length) {
+          var mid = w.hourly[Math.min(4, w.hourly.length - 1)];
+          if (mid.weatherDesc && mid.weatherDesc.length) {
+            dc = mid.weatherDesc[0].value.replace(/^\s+|\s+$/g, '');
+          }
+          for (j = 0; j < w.hourly.length; j++) {
+            var cr = +w.hourly[j].chanceofrain;
+            if (!isNaN(cr) && (rain === null || cr > rain)) { rain = cr; }
+          }
+        }
+        cards[k] = {
+          label: label, hi: +w.maxtempC, lo: +w.mintempC, cond: dc,
+          rain: (rain === null) ? '' : 'Rain chance ' + round(rain) + '%'
+        };
+      }
+    }
+    return {
+      source: 'wttr.in', temp: +cur.temp_C, condition: cond,
+      icon: wttrIcon(cur.weatherCode),
+      detailsHtml: details.join('<span class="sep">|</span>'),
+      cards: cards, updatedTime: null
+    };
   }
 
   function showError() {
@@ -571,44 +870,120 @@
     }
   }
 
+  /* Fallback chain: HKO first, then Open-Meteo, then wttr.in.
+     The first source that answers wins; the small line at the top
+     names it (e.g. 'HKO · updated 11:42'). */
   function fetchWeather() {
     if (fetching) { return; }
     fetching = true;
     el.hint.innerHTML = 'UPDATING WEATHER&hellip;';
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', WEATHER_URL + '&_=' + (new Date()).getTime(), true);
-    xhr.timeout = 20000;
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4) { return; }
+    function done(w) {
       fetching = false;
-      el.hint.innerHTML = 'TAP ANYWHERE TO REFRESH &middot; WEATHER: OPEN-METEO';
-      var ok = false;
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          var data = JSON.parse(xhr.responseText);
-          if (data && data.current && data.daily) {
-            showWeather(data);
-            ok = true;
-          }
-        } catch (e) { ok = false; }
-      }
-      if (ok) {
+      el.hint.innerHTML = 'TAP ANYWHERE TO REFRESH &middot; FULL SCREEN: BOTTOM-RIGHT LABEL';
+      if (w) {
+        showWeather(w);
         schedule(30 * 60 * 1000);
       } else {
         showError();
         schedule(5 * 60 * 1000);
       }
-    };
-    xhr.ontimeout = function () { /* handled by readystatechange */ };
-    xhr.onerror = function () { /* handled by readystatechange */ };
-    xhr.send();
+    }
+    getJson(HKO_NOW_URL, function (cur) {
+      var probe = parseHko(cur, null);
+      if (!probe) {
+        getJson(OPEN_METEO_URL, function (om) {
+          var w = parseOpenMeteo(om);
+          if (w) { done(w); return; }
+          getJson(WTTR_URL, function (wt) { done(parseWttr(wt)); });
+        });
+        return;
+      }
+      /* Current conditions are in; add the forecast cards. If the
+         forecast call fails, the current reading still shows. */
+      getJson(HKO_FND_URL, function (fnd) {
+        done(parseHko(cur, fnd) || probe);
+      });
+    });
   }
 
-  /* Tap anywhere: refresh weather now */
-  function onTap() { fetchWeather(); }
+  /* ---------- full screen (hides the Chrome tab bar) ---------- */
+  var fsFadeTimer = null;
+  var fsHintTimer = null;
+  var FS_HINT = 'FULL SCREEN NOT AVAILABLE HERE &mdash; TRY CHROME MENU: ADD TO HOME SCREEN';
+
+  /* Show the label, then fade it away after a few untouched seconds */
+  function showFsBtn() {
+    el.fsbtn.className = '';
+    if (fsFadeTimer) { clearTimeout(fsFadeTimer); }
+    fsFadeTimer = setTimeout(function () { el.fsbtn.className = 'faded'; }, 6000);
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+              document.mozFullScreenElement || document.msFullscreenElement);
+  }
+
+  function updateFsLabel() {
+    el.fsbtn.innerHTML = isFullscreen() ?
+      '<span class="mark">&#9654;</span> EXIT FULL SCREEN' :
+      '<span class="mark">&#9654;</span> FULL SCREEN';
+  }
+
+  function showFsUnavailable() {
+    el.hint.innerHTML = FS_HINT;
+    if (fsHintTimer) { clearTimeout(fsHintTimer); }
+    fsHintTimer = setTimeout(function () {
+      if (el.hint.innerHTML === FS_HINT) {
+        el.hint.innerHTML = 'TAP ANYWHERE TO REFRESH &middot; FULL SCREEN: BOTTOM-RIGHT LABEL';
+      }
+    }, 4000);
+  }
+
+  function toggleFullscreen(e) {
+    /* The label's own tap must not also refresh the weather */
+    if (e) {
+      if (e.stopPropagation) { e.stopPropagation(); }
+      if (e.preventDefault) { e.preventDefault(); }
+    }
+    showFsBtn();
+    var root = document.documentElement;
+    var fn = null;
+    var target = null;
+    if (isFullscreen()) {
+      fn = document.exitFullscreen || document.webkitExitFullscreen ||
+           document.webkitCancelFullScreen || document.mozCancelFullScreen ||
+           document.msExitFullscreen;
+      target = document;
+    } else {
+      fn = root.requestFullscreen || root.webkitRequestFullscreen ||
+           root.mozRequestFullScreen || root.msRequestFullscreen;
+      target = root;
+    }
+    if (!fn) { showFsUnavailable(); return; }
+    try {
+      var result = fn.call(target);
+      /* Newer Chrome returns a promise; old Chrome returns nothing */
+      if (result && result.catch) {
+        result.catch(function () { showFsUnavailable(); });
+      }
+    } catch (err) {
+      showFsUnavailable();
+    }
+    setTimeout(updateFsLabel, 350);
+  }
+
+  /* Tap anywhere: bring the label back and refresh the weather now */
+  function onTap() { showFsBtn(); fetchWeather(); }
   if (document.addEventListener) {
     document.addEventListener('click', onTap, false);
+    document.addEventListener('touchstart', showFsBtn, false);
+    el.fsbtn.addEventListener('click', toggleFullscreen, false);
+    document.addEventListener('fullscreenchange', updateFsLabel, false);
+    document.addEventListener('webkitfullscreenchange', updateFsLabel, false);
+    document.addEventListener('mozfullscreenchange', updateFsLabel, false);
+    document.addEventListener('MSFullscreenChange', updateFsLabel, false);
   }
+  showFsBtn();
 
   tick();
   setInterval(tick, 250);
