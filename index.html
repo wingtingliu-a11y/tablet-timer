@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Tablet Display Board</title>
+<style>
+  /* Built for an old tablet (Samsung SM-T705, Android 6-era Chrome):
+     plain CSS only — no grid, no flex gap, no web fonts.
+     Style: Kodak film colours (yellow/red/black film strips with
+     sprocket holes and frame numbers) + Twemco flip clock (cream
+     split-flap digit cards with a centre seam, black numerals). */
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #0d0d0d;
+    overflow: hidden;
+  }
+  body {
+    font-family: Helvetica, Arial, "Roboto", "Droid Sans", sans-serif;
+    color: #f5ecd7;
+    -webkit-tap-highlight-color: rgba(0,0,0,0);
+    cursor: pointer;
+  }
+  #board {
+    height: 100%;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    -webkit-transition: opacity 2s ease;
+    transition: opacity 2s ease;
+  }
+  body.night #board { opacity: 0.4; }
+
+  /* ---- film strips with sprocket holes ---- */
+  .filmstrip {
+    background: #0d0d0d;
+    padding: 1.1vh 0 0.6vh 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-align: center;
+  }
+  .filmstrip .hole {
+    display: inline-block;
+    width: 3.4vw;
+    height: 2.2vh;
+    margin: 0 1.1vw;
+    background: #e8dfc8;
+    border-radius: 0.5vh;
+    vertical-align: top;
+  }
+  .edgetext {
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    font-size: 2vh;
+    letter-spacing: 0.3em;
+    color: #ffb700;
+    padding: 0.7vh 4vw 0.4vh 4vw;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .edgetext .left { float: left; }
+  .edgetext .right { float: right; color: #d22630; letter-spacing: 0.18em; }
+  .edgetext .frame { color: #f5ecd7; }
+
+  #main { padding: 1vh 4vw 0 4vw; }
+
+  /* ---- top label line ---- */
+  #topline {
+    width: 100%;
+    overflow: hidden;
+    font-weight: bold;
+    font-size: 2.8vh;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  #place { float: left; color: #ffb700; }
+  #place .zh { color: #f5ecd7; letter-spacing: 0.1em; }
+  #updated {
+    float: right;
+    text-align: right;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 2.3vh;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    color: #b8ab8c;
+    padding-top: 0.4vh;
+  }
+  #redrule { height: 0.9vh; background: #d22630; margin-top: 1.2vh; }
+  #yellowrule { height: 0.45vh; background: #ffb700; margin-top: 0.45vh; }
+
+  /* ---- Twemco flip digit cards ---- */
+  #clockwrap { text-align: center; margin-top: 2vh; white-space: nowrap; }
+  .flap {
+    display: inline-block;
+    vertical-align: middle;
+    position: relative;
+    background: #f3ecd9;
+    background: -webkit-linear-gradient(top, #faf5e6 0%, #f1e8d0 48%, #d9cba6 49.6%, #b7a67f 50%, #e6dbc0 50.6%, #efe6cd 100%);
+    background: linear-gradient(to bottom, #faf5e6 0%, #f1e8d0 48%, #d9cba6 49.6%, #b7a67f 50%, #e6dbc0 50.6%, #efe6cd 100%);
+    border-radius: 1.6vh;
+    -webkit-box-shadow: 0 0.8vh 0 rgba(0,0,0,0.55), inset 0 0 0 1px rgba(90,75,45,0.35);
+    box-shadow: 0 0.8vh 0 rgba(0,0,0,0.55), inset 0 0 0 1px rgba(90,75,45,0.35);
+    color: #16130c;
+    font-weight: bold;
+    text-align: center;
+    -webkit-transition: -webkit-transform 0.18s ease, opacity 0.18s ease;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+  }
+  .flap.flip {
+    -webkit-transform: scaleY(0.9);
+    transform: scaleY(0.9);
+    opacity: 0.55;
+  }
+  .digit {
+    width: 16.5vw;
+    height: 36vh;
+    line-height: 36vh;
+    font-size: 30vh;
+    margin: 0 0.55vw;
+  }
+  #colon {
+    display: inline-block;
+    vertical-align: middle;
+    width: 4.5vw;
+    font-size: 22vh;
+    line-height: 36vh;
+    font-weight: bold;
+    color: #ffb700;
+    text-align: center;
+  }
+  #seccard {
+    width: 10.5vw;
+    height: 17vh;
+    line-height: 17vh;
+    font-size: 13vh;
+    margin-left: 1.6vw;
+    vertical-align: bottom;
+    color: #b31b25;
+  }
+
+  /* ---- date flaps ---- */
+  #dateflaps { text-align: center; margin-top: 2vh; white-space: nowrap; }
+  .dateflap {
+    height: 8.5vh;
+    line-height: 8.5vh;
+    font-size: 4.8vh;
+    padding: 0 2.6vw;
+    margin: 0 0.55vw;
+    letter-spacing: 0.04em;
+    border-radius: 1.1vh;
+  }
+  .dateflap .zh { color: #b31b25; font-size: 0.82em; }
+  .dateflap .small { font-size: 0.62em; letter-spacing: 0.14em; text-transform: uppercase; color: #5c5138; }
+
+  /* ---- weather: Kodak film label strip ---- */
+  #weather {
+    margin-top: 2.4vh;
+    background: #ffb700;
+    border-top: 1vh solid #d22630;
+    border-radius: 0.6vh;
+    color: #16130c;
+    padding: 1.8vh 2.6vw;
+    display: table;
+    width: 100%;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    table-layout: fixed;
+  }
+  #now, #days { display: table-cell; vertical-align: top; }
+  #now { width: 54%; padding-right: 3vw; }
+  #days { width: 46%; }
+
+  #nowmain { overflow: hidden; }
+  #icon { float: left; width: 9.5vh; height: 9.5vh; margin-right: 1.8vw; }
+  #icon svg { width: 100%; height: 100%; display: block; }
+  #temp {
+    float: left;
+    font-size: 9.5vh;
+    line-height: 1;
+    font-weight: bold;
+    letter-spacing: -0.01em;
+  }
+  #temp .deg { color: #b31b25; font-size: 0.42em; vertical-align: top; }
+  #condition {
+    clear: both;
+    padding-top: 0.8vh;
+    font-size: 3.5vh;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  #details {
+    margin-top: 1vh;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    font-size: 2.55vh;
+    color: #4a3a08;
+    line-height: 1.5;
+  }
+  #details b { color: #16130c; }
+  #details .sep { color: #b31b25; padding: 0 0.45em; }
+
+  .daycard {
+    display: inline-block;
+    vertical-align: top;
+    width: 47%;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    background: #f7f0da;
+    border-radius: 0.6vh;
+    -webkit-box-shadow: 0 0.5vh 0 rgba(0,0,0,0.35);
+    box-shadow: 0 0.5vh 0 rgba(0,0,0,0.35);
+    padding: 1.8vh 1.5vw;
+  }
+  .daycard + .daycard { margin-left: 4%; }
+  .daycard .dname {
+    font-weight: bold;
+    font-size: 2.4vh;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #b31b25;
+  }
+  .daycard .drange {
+    margin-top: 0.6vh;
+    font-size: 4.8vh;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .daycard .drange .lo { color: #6d5c2e; }
+  .daycard .dcond { margin-top: 0.4vh; font-size: 2.6vh; font-weight: bold; }
+  .daycard .drain {
+    margin-top: 0.3vh;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    font-size: 2.4vh;
+    color: #6d5c2e;
+  }
+
+  #wxerror {
+    display: none;
+    margin-top: 1.6vh;
+    font-size: 2.6vh;
+    font-weight: bold;
+    line-height: 1.45;
+    color: #8f121c;
+  }
+
+  #hint {
+    text-align: center;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    font-size: 1.9vh;
+    color: #8a7c5c;
+    letter-spacing: 0.14em;
+    padding: 0.8vh 0 0.2vh 0;
+  }
+
+  /* ---- portrait: stack under the clock ---- */
+  @media (orientation: portrait) {
+    .filmstrip .hole { width: 6vw; margin: 0 2vw; }
+    .edgetext { font-size: 1.7vh; }
+    #main { padding: 1vh 5vw 0 5vw; }
+    #topline { font-size: 2.3vh; }
+    #updated { font-size: 1.9vh; }
+    #clockwrap { margin-top: 4vh; }
+    .digit { width: 19.5vw; height: 24vh; line-height: 24vh; font-size: 19vh; margin: 0 0.7vw; }
+    #colon { width: 5vw; font-size: 14vh; line-height: 24vh; }
+    #seccard { display: none; }
+    #dateflaps { margin-top: 3vh; white-space: normal; }
+    .dateflap { height: 8vh; line-height: 8vh; font-size: 4vh; padding: 0 3.4vw; margin: 0.6vh 0.7vw; }
+    #weather { display: block; margin-top: 3.5vh; }
+    #now, #days { display: block; width: auto; padding-right: 0; }
+    #days { margin-top: 2.6vh; }
+    #icon { width: 9vh; height: 9vh; margin-right: 4vw; }
+    #temp { font-size: 9vh; }
+    #condition { font-size: 3vh; }
+    #details { font-size: 2.3vh; }
+    .daycard { padding: 1.8vh 3.6vw; }
+    .daycard .drange { font-size: 3.9vh; }
+    .daycard .dname { font-size: 2vh; }
+    .daycard .dcond, .daycard .drain { font-size: 2.3vh; }
+  }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="filmstrip" id="stripTop"></div>
+  <div class="edgetext">
+    <span class="left">COLOR NEGATIVE 400 <span class="frame">&#9654; 24A</span></span>
+    <span class="right">24 &#9654;</span>
+  </div>
+
+  <div id="main">
+    <div id="topline">
+      <div id="place">Hong Kong <span class="zh">&#39321;&#28207;</span></div>
+      <div id="updated"></div>
+    </div>
+    <div id="redrule"></div>
+    <div id="yellowrule"></div>
+
+    <div id="clockwrap">
+      <span class="flap digit" id="d0">-</span><span class="flap digit" id="d1">-</span><span id="colon">:</span><span class="flap digit" id="d2">-</span><span class="flap digit" id="d3">-</span><span class="flap" id="seccard">--</span>
+    </div>
+
+    <div id="dateflaps">
+      <span class="flap dateflap" id="flapDay">&nbsp;</span><span class="flap dateflap" id="flapDate">&nbsp;</span><span class="flap dateflap" id="flapMonth">&nbsp;</span>
+    </div>
+
+    <div id="weather">
+      <div id="now">
+        <div id="nowmain">
+          <div id="icon"></div>
+          <div id="temp">--</div>
+        </div>
+        <div id="condition">Loading weather&hellip;</div>
+        <div id="details"></div>
+        <div id="wxerror"></div>
+      </div>
+      <div id="days">
+        <div class="daycard" id="card0">
+          <div class="dname">Today</div>
+          <div class="drange">--&deg; <span class="lo">/ --&deg;</span></div>
+          <div class="dcond">&nbsp;</div>
+          <div class="drain">&nbsp;</div>
+        </div><div class="daycard" id="card1">
+          <div class="dname">Tomorrow</div>
+          <div class="drange">--&deg; <span class="lo">/ --&deg;</span></div>
+          <div class="dcond">&nbsp;</div>
+          <div class="drain">&nbsp;</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">TAP ANYWHERE TO REFRESH &middot; WEATHER: OPEN-METEO</div>
+  <div class="edgetext">
+    <span class="left"><span class="frame">25A &#9654;</span> COLOR NEGATIVE 400</span>
+    <span class="right">&#9654; 25</span>
+  </div>
+  <div class="filmstrip" id="stripBottom"></div>
+</div>
+
+<script>
+/* Plain ES5 for an Android 6-era browser: no modules, no fetch. */
+(function () {
+  var WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var WEEKDAYS_SHORT = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  var WEEKDAYS_ZH = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  var MONTHS = ['January','February','March','April','May','June','July',
+                'August','September','October','November','December'];
+  var MONTHS_SHORT = ['JAN','FEB','MAR','APR','MAY','JUN',
+                      'JUL','AUG','SEP','OCT','NOV','DEC'];
+  var COMPASS = ['N','NE','E','SE','S','SW','W','NW'];
+
+  var WEATHER_URL =
+    'https://api.open-meteo.com/v1/forecast' +
+    '?latitude=22.32&longitude=114.17&timezone=Asia%2FHong_Kong' +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&forecast_days=2';
+
+  var el = {};
+  var ids = ['board','d0','d1','d2','d3','seccard','flapDay','flapDate','flapMonth',
+             'updated','icon','temp','condition','details','wxerror',
+             'card0','card1','hint','stripTop','stripBottom'];
+  var i;
+  for (i = 0; i < ids.length; i++) { el[ids[i]] = document.getElementById(ids[i]); }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function round(n) { return Math.round(n); }
+
+  /* Sprocket holes for the film strips */
+  function fillStrip(strip) {
+    var html = '';
+    var n;
+    for (n = 0; n < 24; n++) { html += '<span class="hole"></span>'; }
+    strip.innerHTML = html;
+  }
+  fillStrip(el.stripTop);
+  fillStrip(el.stripBottom);
+
+  /* Always Hong Kong time (UTC+8, no daylight saving), whatever
+     timezone the old tablet happens to be set to. */
+  function hkNow() {
+    var d = new Date();
+    return new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
+  }
+
+  /* WMO weather codes -> words + icon group */
+  function describe(code, isDay) {
+    if (code === 0)  return { text: isDay ? 'Clear and sunny' : 'Clear night', icon: isDay ? 'sun' : 'moon' };
+    if (code === 1)  return { text: 'Mostly clear', icon: isDay ? 'sun' : 'moon' };
+    if (code === 2)  return { text: 'Partly cloudy', icon: 'partly' };
+    if (code === 3)  return { text: 'Overcast', icon: 'cloud' };
+    if (code === 45 || code === 48) return { text: 'Foggy', icon: 'fog' };
+    if (code === 51 || code === 53 || code === 55) return { text: 'Drizzle', icon: 'rain' };
+    if (code === 56 || code === 57) return { text: 'Freezing drizzle', icon: 'rain' };
+    if (code === 61) return { text: 'Light rain', icon: 'rain' };
+    if (code === 63) return { text: 'Rain', icon: 'rain' };
+    if (code === 65) return { text: 'Heavy rain', icon: 'rain' };
+    if (code === 66 || code === 67) return { text: 'Freezing rain', icon: 'rain' };
+    if (code === 71 || code === 73 || code === 75 || code === 77) return { text: 'Snow', icon: 'snow' };
+    if (code === 80) return { text: 'Light showers', icon: 'rain' };
+    if (code === 81) return { text: 'Showers', icon: 'rain' };
+    if (code === 82) return { text: 'Heavy showers', icon: 'rain' };
+    if (code === 85 || code === 86) return { text: 'Snow showers', icon: 'snow' };
+    if (code === 95) return { text: 'Thunderstorm', icon: 'storm' };
+    if (code === 96 || code === 99) return { text: 'Thunderstorm with hail', icon: 'storm' };
+    return { text: 'Unknown conditions', icon: 'cloud' };
+  }
+
+  /* Icon colours for the yellow film-label strip */
+  var RED = '#b31b25', INK = '#16130c', BROWN = '#6d5c2e';
+  function iconSvg(kind) {
+    var cloud = '<path d="M28 72 a16 16 0 0 1 2-31.8 A20 20 0 0 1 68 34 a15 15 0 0 1 6 29.6 L74 72 Z" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>';
+    if (kind === 'sun') {
+      return '<svg viewBox="0 0 100 100"><g stroke="' + RED + '" stroke-width="5" stroke-linecap="round">' +
+        '<line x1="50" y1="8" x2="50" y2="20"/><line x1="50" y1="80" x2="50" y2="92"/>' +
+        '<line x1="8" y1="50" x2="20" y2="50"/><line x1="80" y1="50" x2="92" y2="50"/>' +
+        '<line x1="20" y1="20" x2="28" y2="28"/><line x1="72" y1="72" x2="80" y2="80"/>' +
+        '<line x1="80" y1="20" x2="72" y2="28"/><line x1="28" y1="72" x2="20" y2="80"/></g>' +
+        '<circle cx="50" cy="50" r="17" fill="none" stroke="' + RED + '" stroke-width="5"/></svg>';
+    }
+    if (kind === 'moon') {
+      return '<svg viewBox="0 0 100 100"><path d="M66 14 A38 38 0 1 0 86 66 A30 30 0 0 1 66 14 Z" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/></svg>';
+    }
+    if (kind === 'partly') {
+      return '<svg viewBox="0 0 100 100"><g stroke="' + RED + '" stroke-width="5" stroke-linecap="round">' +
+        '<line x1="34" y1="6" x2="34" y2="16"/><line x1="8" y1="30" x2="18" y2="30"/>' +
+        '<line x1="15" y1="12" x2="22" y2="19"/><line x1="53" y1="12" x2="46" y2="19"/></g>' +
+        '<circle cx="34" cy="32" r="13" fill="none" stroke="' + RED + '" stroke-width="5"/>' +
+        '<path d="M34 84 a14 14 0 0 1 1.8-27.8 A18 18 0 0 1 70 50 a13 13 0 0 1 5 25.7 L75 84 Z" fill="#ffb700" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/></svg>';
+    }
+    if (kind === 'rain') {
+      return '<svg viewBox="0 0 100 100">' + cloud +
+        '<g stroke="' + RED + '" stroke-width="5" stroke-linecap="round">' +
+        '<line x1="36" y1="80" x2="32" y2="92"/><line x1="52" y1="80" x2="48" y2="92"/><line x1="68" y1="80" x2="64" y2="92"/></g></svg>';
+    }
+    if (kind === 'storm') {
+      return '<svg viewBox="0 0 100 100">' + cloud +
+        '<path d="M54 72 L43 88 L52 88 L47 98 L63 81 L53 81 L59 72 Z" fill="' + RED + '"/></svg>';
+    }
+    if (kind === 'fog') {
+      return '<svg viewBox="0 0 100 100">' + cloud +
+        '<g stroke="' + BROWN + '" stroke-width="5" stroke-linecap="round">' +
+        '<line x1="28" y1="82" x2="72" y2="82"/><line x1="34" y1="93" x2="66" y2="93"/></g></svg>';
+    }
+    if (kind === 'snow') {
+      return '<svg viewBox="0 0 100 100">' + cloud +
+        '<g fill="' + INK + '"><circle cx="36" cy="86" r="3.5"/><circle cx="52" cy="92" r="3.5"/><circle cx="68" cy="86" r="3.5"/></g></svg>';
+    }
+    return '<svg viewBox="0 0 100 100">' + cloud + '</svg>';
+  }
+
+  /* ---------- flip clock, date flaps, night dimming, burn-in nudge ---------- */
+  var digitEls = [el.d0, el.d1, el.d2, el.d3];
+  var shownDigits = ['', '', '', ''];
+  var shownSec = '';
+  var lastMinute = -1;
+  var NUDGES = [[0,0],[5,3],[-4,4],[4,-3],[-5,-4],[0,5],[5,-2],[-3,-5]];
+
+  /* Quick split-flap style change: brief squash + fade, cheap enough
+     for the old tablet's browser. */
+  function setFlap(elm, value, animate) {
+    if (animate) {
+      elm.className += ' flip';
+      setTimeout(function () {
+        elm.innerHTML = value;
+        elm.className = elm.className.replace(/ flip/g, '');
+      }, 180);
+    } else {
+      elm.innerHTML = value;
+    }
+  }
+
+  function tick() {
+    var now = hkNow();
+    var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    var hhmm = pad(h) + pad(m);
+    var k;
+    for (k = 0; k < 4; k++) {
+      if (hhmm.charAt(k) !== shownDigits[k]) {
+        setFlap(digitEls[k], hhmm.charAt(k), shownDigits[k] !== '');
+        shownDigits[k] = hhmm.charAt(k);
+      }
+    }
+    var sec = pad(s);
+    if (sec !== shownSec) {
+      setFlap(el.seccard, sec, shownSec !== '');
+      shownSec = sec;
+    }
+
+    if (m !== lastMinute) {
+      lastMinute = m;
+      el.flapDay.innerHTML =
+        WEEKDAYS_SHORT[now.getDay()] + ' <span class="zh">' + WEEKDAYS_ZH[now.getDay()] + '</span>';
+      el.flapDate.innerHTML = String(now.getDate());
+      el.flapMonth.innerHTML =
+        MONTHS_SHORT[now.getMonth()] + ' <span class="small">' + now.getFullYear() + '</span>';
+
+      /* Dim overnight, 23:00-07:00 */
+      document.body.className = (h >= 23 || h < 7) ? 'night' : '';
+
+      /* Nudge a few pixels each minute against AMOLED burn-in */
+      var n = NUDGES[m % NUDGES.length];
+      var t = 'translate(' + n[0] + 'px,' + n[1] + 'px)';
+      el.board.style.webkitTransform = t;
+      el.board.style.transform = t;
+    }
+  }
+
+  /* ---------- weather ---------- */
+  var fetching = false;
+  var haveData = false;
+  var lastGoodAt = null;
+  var retryTimer = null;
+
+  function schedule(ms) {
+    if (retryTimer) { clearTimeout(retryTimer); }
+    retryTimer = setTimeout(fetchWeather, ms);
+  }
+
+  function setCard(card, daily, idx) {
+    var hi = daily.temperature_2m_max[idx];
+    var lo = daily.temperature_2m_min[idx];
+    var rain = daily.precipitation_probability_max ?
+               daily.precipitation_probability_max[idx] : null;
+    var cond = describe(daily.weather_code[idx], 1).text;
+    card.getElementsByClassName('drange')[0].innerHTML =
+      round(hi) + '&deg; <span class="lo">/ ' + round(lo) + '&deg;</span>';
+    card.getElementsByClassName('dcond')[0].innerHTML = cond;
+    card.getElementsByClassName('drain')[0].innerHTML =
+      (rain === null || rain === undefined) ? 'Rain chance --' : 'Rain chance ' + round(rain) + '%';
+  }
+
+  function showWeather(data) {
+    var cur = data.current;
+    var d = describe(cur.weather_code, cur.is_day);
+    el.icon.innerHTML = iconSvg(d.icon);
+    el.temp.innerHTML = round(cur.temperature_2m) + '<span class="deg">&deg;C</span>';
+    el.condition.innerHTML = d.text;
+    var dir = COMPASS[Math.round(cur.wind_direction_10m / 45) % 8];
+    el.details.innerHTML =
+      'Feels like <b>' + round(cur.apparent_temperature) + '&deg;</b>' +
+      '<span class="sep">|</span>Humidity <b>' + round(cur.relative_humidity_2m) + '%</b>' +
+      '<span class="sep">|</span>Wind <b>' + dir + ' ' + round(cur.wind_speed_10m) + ' km/h</b>';
+    setCard(el.card0, data.daily, 0);
+    setCard(el.card1, data.daily, 1);
+    haveData = true;
+    lastGoodAt = hkNow();
+    el.updated.innerHTML = 'Updated ' + pad(lastGoodAt.getHours()) + ':' + pad(lastGoodAt.getMinutes());
+    el.wxerror.style.display = 'none';
+  }
+
+  function showError() {
+    el.wxerror.style.display = 'block';
+    if (haveData && lastGoodAt) {
+      el.wxerror.innerHTML =
+        'Couldn&rsquo;t update the weather &mdash; showing the ' +
+        pad(lastGoodAt.getHours()) + ':' + pad(lastGoodAt.getMinutes()) +
+        ' reading. Retrying in 5 minutes; tap to try now.';
+    } else {
+      el.condition.innerHTML = 'Weather unavailable';
+      el.details.innerHTML = '';
+      el.wxerror.innerHTML =
+        'Couldn&rsquo;t reach the weather service. Check the tablet&rsquo;s Wi-Fi &mdash; ' +
+        'retrying in 5 minutes, or tap anywhere to try now.';
+    }
+  }
+
+  function fetchWeather() {
+    if (fetching) { return; }
+    fetching = true;
+    el.hint.innerHTML = 'UPDATING WEATHER&hellip;';
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', WEATHER_URL + '&_=' + (new Date()).getTime(), true);
+    xhr.timeout = 20000;
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      fetching = false;
+      el.hint.innerHTML = 'TAP ANYWHERE TO REFRESH &middot; WEATHER: OPEN-METEO';
+      var ok = false;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          if (data && data.current && data.daily) {
+            showWeather(data);
+            ok = true;
+          }
+        } catch (e) { ok = false; }
+      }
+      if (ok) {
+        schedule(30 * 60 * 1000);
+      } else {
+        showError();
+        schedule(5 * 60 * 1000);
+      }
+    };
+    xhr.ontimeout = function () { /* handled by readystatechange */ };
+    xhr.onerror = function () { /* handled by readystatechange */ };
+    xhr.send();
+  }
+
+  /* Tap anywhere: refresh weather now */
+  function onTap() { fetchWeather(); }
+  if (document.addEventListener) {
+    document.addEventListener('click', onTap, false);
+  }
+
+  tick();
+  setInterval(tick, 250);
+  fetchWeather();
+})();
+</script>
+</body>
+</html>
